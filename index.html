@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fin &amp; Fry — Fish Breeding Game</title>
+</head>
+<body>
+<style>
+  :root{
+    --bg:#F7E9CD; --card:#FFF8EA; --ink:#274B63; --sub:#6E8296;
+    --accent:#FF8A66; --good:#5BC4A0; --warn:#F2B84B; --bad:#E96A5E;
+    --chip:#FFFFFFcc; --line:#E4D2AE; --btn:#FFFFFF; --shadow:0 6px 18px #274b6322;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#12222E; --card:#1B3140; --ink:#DCEAF2; --sub:#8FA6B5;
+      --chip:#1b3140dd; --line:#2C4658; --btn:#234255; --shadow:0 6px 18px #00000055; }
+  }
+  :root[data-theme="dark"]{ --bg:#12222E; --card:#1B3140; --ink:#DCEAF2; --sub:#8FA6B5;
+    --chip:#1b3140dd; --line:#2C4658; --btn:#234255; --shadow:0 6px 18px #00000055; }
+  :root[data-theme="light"]{ --bg:#F7E9CD; --card:#FFF8EA; --ink:#274B63; --sub:#6E8296;
+    --chip:#FFFFFFcc; --line:#E4D2AE; --btn:#FFFFFF; --shadow:0 6px 18px #274b6322; }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Hiragino Maru Gothic ProN","Varela Round",system-ui,sans-serif;
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    padding:14px 12px 24px; -webkit-tap-highlight-color:transparent;
+  }
+  #wrap{width:min(980px,100%); display:flex; flex-direction:column; gap:10px}
+
+  header{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  h1{font-size:26px; margin:0; letter-spacing:.5px; display:flex; align-items:baseline; gap:8px}
+  h1 small{font-size:12px; color:var(--sub); font-weight:600; letter-spacing:1.2px; text-transform:uppercase}
+  .spacer{flex:1}
+  .hchip{background:var(--chip); border:2px solid var(--line); border-radius:999px;
+    padding:6px 14px; font-weight:700; font-size:15px; font-variant-numeric:tabular-nums;
+    box-shadow:var(--shadow); white-space:nowrap}
+  .hchip.money{border-color:var(--accent); color:var(--accent)}
+  #speedBtn{cursor:pointer}
+
+  #tankFrame{position:relative; border-radius:22px; overflow:hidden;
+    border:4px solid var(--line); box-shadow:var(--shadow); background:#57a8d4}
+  canvas{display:block; width:100%; height:auto; cursor:pointer}
+
+  #chips{position:absolute; top:10px; left:10px; right:10px; display:flex; gap:6px; flex-wrap:wrap; pointer-events:none}
+  .chip{background:#ffffffd8; color:#274B63; border-radius:999px; padding:4px 10px;
+    font-size:12.5px; font-weight:700; font-variant-numeric:tabular-nums;
+    display:flex; gap:5px; align-items:center; box-shadow:0 2px 6px #0e344c33}
+  .chip .dot{width:9px; height:9px; border-radius:50%; background:var(--good); flex:none}
+  .chip.warn .dot{background:var(--warn)} .chip.bad .dot{background:var(--bad)}
+  .chip.warn{background:#fff3d6ee} .chip.bad{background:#ffe1dcee}
+
+  #dock{display:flex; gap:8px; flex-wrap:wrap; justify-content:center}
+  .dbtn{background:var(--btn); border:2.5px solid var(--line); color:var(--ink);
+    border-radius:16px; padding:9px 15px; font:inherit; font-size:14.5px; font-weight:700;
+    cursor:pointer; box-shadow:var(--shadow); transition:transform .08s}
+  .dbtn:hover{transform:translateY(-2px)}
+  .dbtn:active{transform:translateY(1px)}
+  .dbtn:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+  .dbtn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+
+  #panelBack{position:fixed; inset:0; background:#12222e66; display:none;
+    align-items:center; justify-content:center; padding:16px; z-index:20}
+  #panelBack.open{display:flex}
+  #panel{background:var(--card); border:3px solid var(--line); border-radius:20px;
+    width:min(560px,100%); max-height:82vh; overflow-y:auto; padding:18px 20px;
+    box-shadow:0 18px 50px #0e344c55}
+  #panel h2{margin:0 0 4px; font-size:20px; display:flex; align-items:center; gap:8px}
+  #panel h3{margin:16px 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:1.2px; color:var(--sub)}
+  #panel p{margin:6px 0; font-size:14px; line-height:1.55}
+  .row{display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:14px;
+    border:2px solid var(--line); margin:7px 0; background:var(--btn)}
+  .row .grow{flex:1; min-width:0}
+  .row .ttl{font-weight:800; font-size:14.5px}
+  .row .sub{font-size:12px; color:var(--sub)}
+  .row button{background:var(--accent); color:#fff; border:none; border-radius:10px;
+    padding:7px 12px; font:inherit; font-weight:800; font-size:13px; cursor:pointer; white-space:nowrap}
+  .row button:disabled{opacity:.4; cursor:default}
+  .row button.quiet{background:var(--btn); color:var(--ink); border:2px solid var(--line)}
+  .swatch{width:30px; height:30px; border-radius:50%; flex:none; border:2.5px solid #ffffffaa; box-shadow:0 1px 4px #0003}
+  .bar{height:8px; border-radius:6px; background:var(--line); overflow:hidden; margin-top:3px}
+  .bar i{display:block; height:100%; border-radius:6px; background:var(--good)}
+  .closeX{margin-left:auto; background:var(--btn); border:2px solid var(--line); color:var(--sub);
+    border-radius:10px; width:32px; height:32px; font:inherit; font-weight:800; cursor:pointer}
+  .statgrid{display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; font-size:13.5px}
+  .statgrid b{font-variant-numeric:tabular-nums}
+  .tip{background:var(--btn); border:2px dashed var(--line); border-radius:12px; padding:8px 12px; font-size:13px; margin:8px 0}
+  input[type=range]{width:150px; accent-color:var(--accent)}
+
+  #toasts{position:fixed; top:14px; right:14px; display:flex; flex-direction:column; gap:8px; z-index:40; pointer-events:none}
+  .toast{background:var(--card); border:2.5px solid var(--line); color:var(--ink);
+    border-radius:14px; padding:9px 14px; font-size:13.5px; font-weight:700;
+    box-shadow:var(--shadow); animation:pop .25s ease; max-width:300px}
+  @keyframes pop{from{transform:translateY(-8px) scale(.92); opacity:0}}
+  @media (prefers-reduced-motion:reduce){ .toast{animation:none} .dbtn{transition:none} }
+  footer{color:var(--sub); font-size:12px; text-align:center}
+</style>
+
+<div id="wrap">
+  <header>
+    <h1>🐠 Fin &amp; Fry <small>fish breeding</small></h1>
+    <div class="spacer"></div>
+    <div class="hchip money">🪙 <span id="money">0</span></div>
+    <div class="hchip" id="clock">Day 1 · 08:00</div>
+    <button class="hchip dbtn" id="speedBtn" title="Game speed">▶ 1×</button>
+  </header>
+
+  <div id="tankFrame">
+    <canvas id="cv" width="960" height="540"></canvas>
+    <div id="chips"></div>
+  </div>
+
+  <div id="dock">
+    <button class="dbtn primary" id="feedBtn">🍚 Feed</button>
+    <button class="dbtn" id="wc25">💧 Water change 25%</button>
+    <button class="dbtn" id="wc50">💦 50%</button>
+    <button class="dbtn" id="gearBtn">🔧 Gear</button>
+    <button class="dbtn" id="shopBtn">🛒 Shop</button>
+    <button class="dbtn" id="fishBtn">📋 Fish</button>
+    <button class="dbtn" id="helpBtn">❔ Guide</button>
+  </div>
+  <footer>Tap a fish to inspect it · progress saves automatically</footer>
+</div>
+
+<div id="panelBack"><div id="panel"></div></div>
+<div id="toasts"></div>
+
+<script>
+'use strict';
+/* ---------------- helpers ---------------- */
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
+const rand=(a,b)=>a+Math.random()*(b-a), ri=(a,b)=>Math.floor(rand(a,b+1));
+const sr=i=>{const x=Math.sin(i*127.13+11.7)*43758.545; return x-Math.floor(x);};
+const css=(c,a=1)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+const mix=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
+const fmt=n=>n.toLocaleString();
+
+/* ---------------- genetics ---------------- */
+const COLORS={
+  O:{n:'Tangerine',rgb:[255,152,64], w:30,rare:0}, Y:{n:'Sunbeam', rgb:[255,208,92], w:30,rare:0},
+  R:{n:'Cherry',   rgb:[236,96,86], w:11,rare:1}, B:{n:'Lagoon',  rgb:[96,172,232], w:11,rare:1},
+  P:{n:'Petal',    rgb:[246,162,202],w:10,rare:1}, W:{n:'Pearl',  rgb:[243,237,222],w:4,rare:2},
+  K:{n:'Ink',      rgb:[76,74,98],  w:4,rare:2},
+};
+const PATT={S:{n:'Plain',w:60},D:{n:'Spots',w:25},Z:{n:'Stripes',w:15}};
+const FINS={N:{n:'Short fin',w:85},V:{n:'Veiltail',w:15}};
+const SHIM={n:{n:'Matte',w:92},g:{n:'Shimmer',w:8}};
+function wpick(tab){let s=0;for(const k in tab)s+=tab[k].w;let r=Math.random()*s;
+  for(const k in tab){r-=tab[k].w;if(r<=0)return k}return Object.keys(tab)[0];}
+const mkGenes=()=>({c:[wpick(COLORS),wpick(COLORS)],p:[wpick(PATT),wpick(PATT)],f:[wpick(FINS),wpick(FINS)],s:[wpick(SHIM),wpick(SHIM)]});
+function inherit(m,d){
+  const g={},keys={c:COLORS,p:PATT,f:FINS,s:SHIM};let mut=false;
+  for(const k in keys){
+    g[k]=[m[k][ri(0,1)],d[k][ri(0,1)]];
+    for(let i=0;i<2;i++) if(Math.random()<0.03){g[k][i]=wpick(keys[k]);mut=true;}
+  }
+  return {g,mut};
+}
+function pheno(genes){
+  const [c1,c2]=genes.c, body=mix(COLORS[c1].rgb,COLORS[c2].rgb,.5);
+  const p=genes.p.includes('S')?'plain':(genes.p.includes('D')&&genes.p.includes('Z'))?'koi':genes.p[0]==='D'?'spots':'stripes';
+  return {body, patt:p, veil:genes.f[0]==='V'&&genes.f[1]==='V', shim:genes.s[0]==='g'&&genes.s[1]==='g'};
+}
+function fishValue(f){
+  const sp=SPECIES[f.sp], ph=pheno(f.genes);
+  let v=sp.base;
+  for(const a of f.genes.c) v+=[0,4,10][COLORS[a].rare];
+  v+={plain:0,spots:8,stripes:12,koi:20}[ph.patt];
+  if(ph.veil)v+=12; if(ph.shim)v+=25;
+  v*=stage(f)==='adult'?1:stage(f)==='juvenile'?0.5:0.15;
+  return Math.max(1,Math.round(v));
+}
+
+/* ---------------- species ---------------- */
+const SPECIES={
+  guppy:{name:'Guppy',emoji:'🐠',cost:7, base:6, bio:1,  sz:1,   temp:[23,28],breed:[25,28],mature:4,live:true, gest:20,clutch:[3,6],band:[.15,.9]},
+  tetra:{name:'Neon Tetra',emoji:'🐟',cost:9, base:7, bio:.7, sz:.8, temp:[22,27],breed:[24,27],mature:5,soft:true,clutch:[4,8],hatch:24,band:[.3,.8]},
+  betta:{name:'Betta',emoji:'🐡',cost:20,base:16,bio:2,  sz:1.2, temp:[25,30],breed:[26,29],mature:6,aggro:true,clutch:[4,8],hatch:36,band:[.1,.55]},
+};
+const NAMES=['Bubbles','Mochi','Pip','Coral','Nori','Sunny','Pearl','Taro','Kiki','Momo','Splash','Biscuit','Noodle','Juju','Fifi','Waffles','Pebble','Miso','Dot','Gigi','Lulu','Banjo','Poppy','Squirt','Tofu','Custard','Ripple','Boba','Clem','Ondine','Puff','Ziggy','Maple','Fern','Sushi','Bean','Plum','Echo','Twyla','Nemo Jr','Glimmer','Basil','Olive','Coco','Dewey','Marbles'];
+
+/* ---------------- state ---------------- */
+const W=960,H=540, SURF=34, GRAVEL=H-58;
+const PLANT_X=[140,320,505,690,845,240];
+let S=null, sel=null, acc=0, lastTs=0, warned={};
+
+function newFish(sp,sex,genes,ageDays){
+  const s=SPECIES[sp];
+  return {id:S.nextId++, sp, sex, genes:genes||mkGenes(), age:ageDays??s.mature+rand(0,3),
+    health:100, hunger:rand(10,30), stress:0, name:NAMES[ri(0,NAMES.length-1)],
+    x:rand(120,W-120), y:rand(SURF+50,GRAVEL-40), vx:0, vy:0, tx:0, ty:0, retarget:0,
+    phase:rand(0,6.28), dead:false, deadT:0, preg:null, cool:0};
+}
+function freshState(){
+  S={v:1, money:40, t:8*60, speed:1, vol:40, filter:1, plants:1,
+    almondOwned:false, almondOn:false, heatOn:true, heatSet:26, food:30, nextId:1,
+    water:{temp:25,ph:7.3,nh3:0,no2:0,no3:5,bA:1.2,bB:1.0}, fish:[], eggs:[]};
+  S.fish.push(newFish('guppy','M'),newFish('guppy','F'));
+}
+function save(){ try{localStorage.setItem('finfry1',JSON.stringify(S));}catch(e){} }
+function load(){ try{const d=JSON.parse(localStorage.getItem('finfry1')); if(d&&d.v===1){S=d;return true;}}catch(e){} return false; }
+if(!load()) freshState();
+
+let pellets=[], parts=[], bubbles=[];
+const stage=f=>f.age<2?'fry':f.age<SPECIES[f.sp].mature?'juvenile':'adult';
+const scaleOf=f=>clamp(0.35+0.65*f.age/SPECIES[f.sp].mature,0.35,1);
+const bioOf=f=>SPECIES[f.sp].bio*scaleOf(f);
+const alive=()=>S.fish.filter(f=>!f.dead);
+const capacity=()=>S.vol/8;
+const totalBio=()=>alive().reduce((s,f)=>s+bioOf(f),0);
+
+/* ---------------- toasts ---------------- */
+const toastBox=document.getElementById('toasts');
+function toast(msg){
+  const d=document.createElement('div'); d.className='toast'; d.textContent=msg;
+  toastBox.appendChild(d); setTimeout(()=>d.remove(),4200);
+  while(toastBox.children.length>5) toastBox.firstChild.remove();
+}
+
+/* ---------------- simulation (1 tick = 1 game minute) ---------------- */
+function simMinute(){
+  S.t++;
+  const w=S.water, hr=1/60, volF=40/S.vol;
+  // temperature
+  const target=S.heatOn?S.heatSet:22;
+  w.temp+=(target-w.temp)*0.35*hr + (22-w.temp)*0.05*hr;
+  // waste production
+  w.nh3+=0.018*totalBio()*volF*hr;
+  // dead fish foul the water
+  for(const f of S.fish) if(f.dead) w.nh3+=0.02*volF*hr;
+  // bacteria convert
+  const fm=S.filter;
+  const pa=Math.min(w.nh3, w.bA*0.10*fm*hr); w.nh3-=pa; w.no2+=pa;
+  const pb=Math.min(w.no2, w.bB*0.10*fm*hr); w.no2-=pb; w.no3+=pb*2.2;
+  // bacteria population
+  if(w.nh3>0.02) w.bA*=1+0.035*hr; else w.bA*=1-0.004*hr;
+  if(w.no2>0.02) w.bB*=1+0.035*hr; else w.bB*=1-0.004*hr;
+  w.bA=clamp(w.bA,0.15,8*fm); w.bB=clamp(w.bB,0.15,8*fm);
+  // plants sip nitrate
+  w.no3=Math.max(0,w.no3-S.plants*0.06*hr);
+  // pH
+  const phT=7.4-w.no3*0.012-(S.almondOwned&&S.almondOn?0.55:0);
+  w.ph+=(phT-w.ph)*0.25*hr;
+  // pellet rot
+  for(const p of pellets) if(p.landed && (p.rot-=1)<=0){p.gone=true; w.nh3+=0.05*volF; toastOnce('rot','🍚 Uneaten food is rotting — feed less!');}
+  pellets=pellets.filter(p=>!p.gone);
+
+  // fish minute update
+  const crowd=totalBio()/capacity();
+  const maleBettas=alive().filter(f=>f.sp==='betta'&&f.sex==='M'&&stage(f)!=='fry').length;
+  for(const f of S.fish){
+    if(f.dead) continue;
+    const sp=SPECIES[f.sp];
+    f.age+=hr/24*ageRate(f);
+    f.hunger=clamp(f.hunger+(stage(f)==='fry'?6:3.5)*hr,0,100);
+    let st=0;
+    st+=Math.max(0,w.nh3-0.05)*130 + Math.max(0,w.no2-0.05)*110 + Math.max(0,w.no3-30)*1.1;
+    const [t0,t1]=sp.temp;
+    if(w.temp<t0) st+=(t0-w.temp)*11; if(w.temp>t1) st+=(w.temp-t1)*11;
+    if(w.ph<6.0||w.ph>8.4) st+=22;
+    st+=Math.max(0,f.hunger-60)*0.6;
+    if(crowd>1) st+=(crowd-1)*45;
+    if(sp.aggro&&f.sex==='M'&&maleBettas>1){st+=35; toastOnce('betta','🐡 Male bettas are fighting! Keep only one.');}
+    f.stress+=(clamp(st,0,100)-f.stress)*0.5*hr*6;
+    f.health=clamp(f.health+(25-f.stress)*0.09*hr,0,100);
+    if(f.health<=0){f.dead=true;f.deadT=0;toast(`💔 ${f.name} the ${sp.name} has died… scoop it out!`);}
+    // guppy births
+    if(f.preg&&S.t>=f.preg.due){
+      const n=ri(sp.clutch[0],sp.clutch[1]); let m=false;
+      for(let i=0;i<n;i++){const r=inherit(f.genes,f.preg.dad); m=m||r.mut;
+        const fry=newFish(f.sp,Math.random()<.5?'M':'F',r.g,0);
+        fry.x=f.x+rand(-20,20); fry.y=f.y+rand(-14,14); fry.hunger=40; S.fish.push(fry);}
+      f.preg=null; toast(`🎉 ${f.name} gave birth to ${n} fry!`+(m?' ✨ A mutation appeared!':''));
+    }
+  }
+  // remove long-dead? (kept until scooped — realism)
+  if(S.t%30===0) tryBreeding();
+  if(S.t%60===0) hourly();
+  hatchEggs();
+  warnWater();
+}
+function ageRate(f){return stage(f)==='adult'?0.15:1;}   // adults age slowly
+
+function hourly(){
+  // fry predation — plants give cover
+  const adults=alive().filter(f=>stage(f)==='adult').length;
+  for(const f of alive()){
+    if(stage(f)!=='fry') continue;
+    if(Math.random()<0.025*adults/(1+S.plants)){
+      f.dead=true; f.eaten=true; S.fish=S.fish.filter(x=>x!==f);
+      toast(`😢 A ${SPECIES[f.sp].name} fry was eaten! More plants = more hiding spots.`);
+    }
+  }
+}
+function waterGood(){const w=S.water; return w.nh3<0.1&&w.no2<0.1&&w.no3<=30;}
+function tryBreeding(){
+  const w=S.water;
+  for(const f of alive()){
+    if(f.sex!=='F'||stage(f)!=='adult'||f.preg||S.t<f.cool) continue;
+    const sp=SPECIES[f.sp];
+    const m=alive().find(x=>x.sp===f.sp&&x.sex==='M'&&stage(x)==='adult'&&x.health>65&&x.hunger<50);
+    if(!m) continue;
+    if(!(waterGood()&&f.health>65&&f.hunger<50&&w.temp>=sp.breed[0]&&w.temp<=sp.breed[1])) continue;
+    if(sp.soft&&!(w.ph<=6.9&&S.plants>0)) continue;
+    if(Math.random()>0.25) continue;
+    f.cool=S.t+48*60;
+    for(let i=0;i<7;i++)parts.push({k:'heart',x:(f.x+m.x)/2+rand(-18,18),y:(f.y+m.y)/2+rand(-18,18),vy:-rand(8,20),a:1});
+    if(sp.live){ f.preg={due:S.t+sp.gest*60,dad:JSON.parse(JSON.stringify(m.genes))};
+      toast(`💕 ${f.name} & ${m.name} paired — ${f.name} is expecting!`);
+    }else{
+      const n=ri(sp.clutch[0],sp.clutch[1]), genes=[];
+      for(let i=0;i<n;i++) genes.push(inherit(f.genes,m.genes).g);
+      const px=f.sp==='betta'? {x:rand(120,W-160), y:SURF+8} : {x:PLANT_X[ri(0,S.plants-1)]+rand(-15,15), y:GRAVEL-rand(60,110)};
+      S.eggs.push({sp:f.sp,genes,x:px.x,y:px.y,hatch:S.t+sp.hatch*60});
+      toast(f.sp==='betta'? `💕 ${m.name} built a bubble nest — eggs are in it!` : `💕 ${f.name} scattered eggs in the plants!`);
+    }
+  }
+}
+function hatchEggs(){
+  for(const e of S.eggs){
+    if(S.t<e.hatch) continue;
+    e.done=true; let n=0,mut=false;
+    for(const g of e.genes){
+      const rate=(S.water.nh3>0.1||S.water.no2>0.1)?0.35:0.72;
+      if(Math.random()>rate) continue;
+      const fry=newFish(e.sp,Math.random()<.5?'M':'F',g,0);
+      fry.x=e.x+rand(-16,16); fry.y=clamp(e.y+rand(-10,20),SURF+30,GRAVEL-20); fry.hunger=40;
+      S.fish.push(fry); n++;
+    }
+    toast(n?`🐣 ${n} ${SPECIES[e.sp].name} fry hatched!`:`😞 The ${SPECIES[e.sp].name} eggs didn't make it — water quality matters.`);
+  }
+  S.eggs=S.eggs.filter(e=>!e.done);
+}
+function toastOnce(k,msg){ if(!warned[k]||S.t-warned[k]>240){warned[k]=S.t; toast(msg);} }
+function warnWater(){
+  const w=S.water;
+  if(w.nh3>0.25) toastOnce('nh3','⚠️ Ammonia is high! Do a water change & feed less.');
+  else if(w.no2>0.25) toastOnce('no2','⚠️ Nitrite spike! Your filter bacteria are still growing.');
+  else if(w.no3>40) toastOnce('no3','💧 Nitrate is building up — time for a water change.');
+  if(totalBio()>capacity()*1.15) toastOnce('crowd','🐟 Tank is overstocked — fish are stressed. Sell some or upgrade!');
+}
+
+/* ---------------- actions ---------------- */
+function feed(){
+  const n=Math.min(alive().length+1, S.food);
+  if(S.food<=0){toast('🛒 Out of fish food — buy more in the shop!');return;}
+  for(let i=0;i<n;i++) pellets.push({x:rand(80,W-80),y:SURF+4,vy:rand(14,22),landed:false,rot:10});
+  S.food-=n;
+}
+function waterChange(pct){
+  const w=S.water,p=pct/100;
+  w.nh3*=1-p; w.no2*=1-p; w.no3*=1-p;
+  w.ph+= (7.4-w.ph)*p; w.temp+=(24-w.temp)*p*0.5;
+  for(const f of alive()) f.stress=clamp(f.stress+6,0,100);
+  toast(`💧 ${pct}% water change done — fresh and clean!`);
+}
+function sellFish(id){
+  const f=S.fish.find(x=>x.id===id); if(!f)return;
+  const v=fishValue(f); S.money+=v;
+  S.fish=S.fish.filter(x=>x.id!==id); if(sel===id)sel=null;
+  toast(`🪙 Sold ${f.name} for ${v} coins!`);
+  openFishPanel();
+}
+
+/* ---------------- rendering ---------------- */
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+let now=0;
+function draw(){
+  now=performance.now()/1000;
+  // water
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#c9eefb'); g.addColorStop(.25,'#8fd0ec'); g.addColorStop(1,'#4d9ecf');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // light rays
+  ctx.save(); ctx.globalAlpha=0.12+0.04*Math.sin(now*.7);
+  ctx.fillStyle='#ffffff';
+  for(let i=0;i<3;i++){const x=180+i*280+Math.sin(now*.3+i)*24;
+    ctx.beginPath(); ctx.moveTo(x,SURF); ctx.lineTo(x+70,SURF); ctx.lineTo(x+150,H); ctx.lineTo(x+10,H); ctx.closePath(); ctx.fill();}
+  ctx.restore();
+  drawHeater(); drawPlantsBack();
+  drawEggs(); drawPellets();
+  // fish (dead last so they float on top)
+  for(const f of S.fish) if(!f.dead) drawFish(f);
+  for(const f of S.fish) if(f.dead) drawFish(f);
+  drawGravel(); drawFilter(); drawBubbles(); drawParts(); drawSurface();
+  drawSelection();
+}
+function drawSurface(){
+  ctx.strokeStyle='#ffffff88'; ctx.lineWidth=3; ctx.beginPath();
+  for(let x=0;x<=W;x+=16){const y=SURF+Math.sin(now*1.6+x*.05)*2.5; x?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+  ctx.stroke();
+  ctx.fillStyle='#ffffff22'; ctx.fillRect(0,0,W,SURF);
+}
+function drawGravel(){
+  ctx.fillStyle='#ecd49b';
+  ctx.beginPath(); ctx.moveTo(0,H);
+  for(let x=0;x<=W;x+=40) ctx.lineTo(x,GRAVEL+Math.sin(x*.05)*6);
+  ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
+  const cols=['#f5b8a0','#a8d8c8','#f2d791','#c8b8e8','#e8a8b8'];
+  for(let i=0;i<46;i++){const x=sr(i)*W, y=GRAVEL+8+sr(i+99)*40, r=4+sr(i+7)*5;
+    ctx.fillStyle=cols[i%5]; ctx.beginPath(); ctx.ellipse(x,y,r,r*.7,0,0,7); ctx.fill();}
+}
+function drawPlantsBack(){
+  for(let p=0;p<S.plants;p++){
+    const bx=PLANT_X[p], hgt=110+sr(p*31)*70;
+    for(let l=0;l<5;l++){
+      const off=(l-2)*10, sway=Math.sin(now*1.1+p+l)*8, h=hgt*(0.6+sr(p*7+l)*0.4);
+      ctx.fillStyle=l%2?'#4fae6f':'#63c584';
+      ctx.beginPath(); ctx.moveTo(bx+off,GRAVEL+8);
+      ctx.quadraticCurveTo(bx+off-14, GRAVEL-h*.6, bx+off+sway, GRAVEL-h);
+      ctx.quadraticCurveTo(bx+off+16, GRAVEL-h*.5, bx+off+9, GRAVEL+8);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+}
+function drawHeater(){
+  const x=54;
+  ctx.fillStyle='#9db6c6'; ctx.fillRect(x-5,SURF-6,10,14);
+  ctx.fillStyle='#c7d8e2'; ctx.beginPath(); ctx.roundRect(x-7,SURF+8,14,120,7); ctx.fill();
+  ctx.fillStyle=S.heatOn?'#ff7a5c':'#8aa0ae'; ctx.beginPath(); ctx.roundRect(x-4,SURF+96,8,28,4); ctx.fill();
+  if(S.heatOn){ctx.strokeStyle='#ff9a7c66'; ctx.lineWidth=2;
+    for(let i=0;i<2;i++){ctx.beginPath();
+      for(let y=0;y<26;y+=4) ctx.lineTo(x+12+i*8+Math.sin(now*4+y*.5+i)*3, SURF+124-y-((now*22)%26));
+      ctx.stroke();}}
+}
+function drawFilter(){
+  const x=W-70;
+  ctx.fillStyle='#b7c9d6'; ctx.beginPath(); ctx.roundRect(x-26,SURF-8,52,86,10); ctx.fill();
+  ctx.fillStyle='#8fa9ba';
+  for(let i=0;i<3;i++) ctx.fillRect(x-16,SURF+14+i*18,32,7);
+  // cute face
+  ctx.fillStyle='#4d6b80'; ctx.beginPath(); ctx.arc(x-8,SURF+4,2.4,0,7); ctx.arc(x+8,SURF+4,2.4,0,7); ctx.fill();
+  if(Math.random()<0.12) bubbles.push({x:x+rand(-14,14),y:SURF+70,r:rand(2,5),vy:rand(28,50)});
+}
+function drawBubbles(){
+  ctx.strokeStyle='#ffffffaa'; ctx.lineWidth=1.6;
+  for(const b of bubbles){ctx.beginPath(); ctx.arc(b.x+Math.sin(now*3+b.y*.05)*3,b.y,b.r,0,7); ctx.stroke();}
+}
+function drawPellets(){
+  for(const p of pellets){ctx.fillStyle='#8a5b34'; ctx.beginPath(); ctx.arc(p.x,p.y,3.2,0,7); ctx.fill();
+    ctx.fillStyle='#b57f4d'; ctx.beginPath(); ctx.arc(p.x-1,p.y-1,1.3,0,7); ctx.fill();}
+}
+function drawEggs(){
+  for(const e of S.eggs){
+    if(e.sp==='betta'){ // bubble nest
+      ctx.fillStyle='#ffffffbb';
+      for(let i=0;i<10;i++){ctx.beginPath(); ctx.arc(e.x+sr(i*3)*46-23, e.y+sr(i*5)*8-2, 3+sr(i)*3,0,7); ctx.fill();}
+      ctx.fillStyle='#ffe9b077';
+      for(let i=0;i<5;i++){ctx.beginPath(); ctx.arc(e.x+sr(i*7)*30-15, e.y+4, 2.2,0,7); ctx.fill();}
+    }else{
+      for(let i=0;i<e.genes.length;i++){
+        ctx.fillStyle='#fff1c4dd'; ctx.beginPath();
+        ctx.arc(e.x+sr(i*13)*26-13, e.y+sr(i*17)*22-11, 3,0,7); ctx.fill();
+        ctx.fillStyle='#e8b86488'; ctx.beginPath();
+        ctx.arc(e.x+sr(i*13)*26-13, e.y+sr(i*17)*22-11, 1.2,0,7); ctx.fill();
+      }
+    }
+  }
+}
+function drawParts(){
+  for(const p of parts){
+    ctx.globalAlpha=clamp(p.a,0,1);
+    if(p.k==='heart'){ctx.fillStyle='#ff6f91'; ctx.font='14px sans-serif'; ctx.fillText('♥',p.x,p.y);}
+    else if(p.k==='spark'){ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(p.x,p.y,1.8,0,7); ctx.fill();}
+    ctx.globalAlpha=1;
+  }
+}
+function fishColors(f){
+  const ph=pheno(f.genes); let body=ph.body;
+  if(f.sex==='F') body=mix(body,[236,231,214],0.32);
+  const dark=mix(body,[30,30,50],0.5), fin=mix(body,[255,255,255],0.25);
+  return {ph,body,dark,fin};
+}
+function drawFish(f){
+  const sp=SPECIES[f.sp], sc=scaleOf(f), s=19*sp.sz*sc;
+  const {ph,body,dark,fin}=fishColors(f);
+  const wag=Math.sin(now*7+f.phase)*(f.dead?0.2:1);
+  ctx.save(); ctx.translate(f.x,f.y);
+  if(f.dead){ctx.rotate(Math.PI); ctx.globalAlpha=0.8;}
+  else{ctx.scale(f.facing?-1:1,1); ctx.rotate(clamp(f.vy*0.006,-.3,.3));}
+  const veilM=ph.veil?1.55:1, isBettaM=f.sp==='betta'&&f.sex==='M';
+  // tail
+  ctx.fillStyle=css(fin,0.85);
+  if(f.sp==='tetra'){
+    ctx.beginPath(); ctx.moveTo(-s*.7,0);
+    ctx.lineTo(-s*1.35-wag*2,-s*.55); ctx.lineTo(-s*1.05,-wag*1.5); ctx.lineTo(-s*1.35-wag*2,s*.55);
+    ctx.closePath(); ctx.fill();
+  }else{
+    const tl=(isBettaM?2.1:1.35)*veilM;
+    ctx.beginPath(); ctx.moveTo(-s*.6,0);
+    ctx.quadraticCurveTo(-s*tl, -s*(isBettaM?1.15:.8)+wag*3, -s*(tl+.25), wag*4);
+    ctx.quadraticCurveTo(-s*tl,  s*(isBettaM?1.15:.8)+wag*3, -s*.6, 0);
+    ctx.fill();
+    if(isBettaM||ph.veil){ctx.strokeStyle=css(dark,0.25); ctx.lineWidth=1;
+      for(let i=-2;i<=2;i++){ctx.beginPath(); ctx.moveTo(-s*.6,0);
+        ctx.quadraticCurveTo(-s*tl*.8, s*i*.4+wag*3, -s*(tl+.1), s*i*.45+wag*4); ctx.stroke();}}
+  }
+  // dorsal & belly fin
+  ctx.fillStyle=css(fin,0.8);
+  ctx.beginPath(); ctx.moveTo(-s*.2,-s*.55);
+  ctx.quadraticCurveTo(s*.1,-s*(isBettaM?1.5:.95)*veilM-wag*2, s*.42,-s*.5); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-s*.25,s*.5);
+  ctx.quadraticCurveTo(0,s*(isBettaM?1.4:.8)*veilM+wag*2, s*.3,s*.5); ctx.closePath(); ctx.fill();
+  // body
+  const bg=ctx.createLinearGradient(0,-s,0,s);
+  bg.addColorStop(0,css(mix(body,[255,255,255],.35))); bg.addColorStop(1,css(body));
+  ctx.fillStyle=bg;
+  ctx.beginPath(); ctx.ellipse(0,0,s,s*.62*(f.preg?1.25:1),0,0,7); ctx.fill();
+  // pattern (clipped)
+  ctx.save(); ctx.beginPath(); ctx.ellipse(0,0,s,s*.62*(f.preg?1.25:1),0,0,7); ctx.clip();
+  if(ph.patt==='spots'){ctx.fillStyle=css(dark,.55);
+    for(let i=0;i<5;i++){ctx.beginPath(); ctx.arc(s*(sr(f.id*3+i)*1.4-.7), s*(sr(f.id*7+i)*.8-.4), s*.14,0,7); ctx.fill();}}
+  if(ph.patt==='stripes'){ctx.fillStyle=css(dark,.5);
+    for(let i=-1;i<3;i++){ctx.save(); ctx.rotate(.15); ctx.fillRect(-s*.75+i*s*.42,-s,s*.14,s*2); ctx.restore();}}
+  if(ph.patt==='koi'){ctx.fillStyle=css(dark,.55);
+    for(let i=0;i<3;i++){ctx.beginPath(); ctx.ellipse(s*(sr(f.id*5+i)*1.2-.6), s*(sr(f.id*11+i)*.7-.35), s*.3,s*.2, sr(i)*3,0,7); ctx.fill();}}
+  if(f.sp==='tetra'){ // signature neon stripe
+    ctx.fillStyle='#5fe8f0'; ctx.fillRect(-s*.9,-s*.18,s*1.7,s*.2);
+    ctx.fillStyle='#ff5f6d'; ctx.fillRect(-s*.9,s*.06,s*1.1,s*.24);
+  }
+  if(f.sex==='F'&&f.sp==='guppy'&&stage(f)==='adult'){ // gravid spot
+    ctx.fillStyle='#3d345066'; ctx.beginPath(); ctx.arc(-s*.45,s*.28,s*.18,0,7); ctx.fill();}
+  ctx.restore();
+  // shimmer
+  if(ph.shim){ctx.fillStyle='#ffffff';
+    for(let i=0;i<4;i++){const tw=.4+.6*Math.abs(Math.sin(now*3+i*2+f.phase));
+      ctx.globalAlpha=tw; ctx.beginPath();
+      ctx.arc(s*(sr(f.id+i*9)*1.4-.7), s*(sr(f.id+i*4)*.8-.4), 1.6,0,7); ctx.fill();}
+    ctx.globalAlpha=1;}
+  // pectoral fin
+  ctx.fillStyle=css(fin,0.9);
+  ctx.beginPath(); ctx.ellipse(s*.1,s*.15,s*.28,s*.14,-.5+wag*.25,0,7); ctx.fill();
+  // eye + face
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(s*.5,-s*.12,s*.26,0,7); ctx.fill();
+  ctx.fillStyle='#2b2b3a'; ctx.beginPath(); ctx.arc(s*.55,-s*.12,s*.14,0,7); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(s*.58,-s*.17,s*.05,0,7); ctx.fill();
+  ctx.fillStyle='#ff9a9a55'; ctx.beginPath(); ctx.arc(s*.42,s*.12,s*.13,0,7); ctx.fill();
+  ctx.strokeStyle='#2b2b3a'; ctx.lineWidth=1.2; ctx.beginPath();
+  ctx.arc(s*.78,s*.05,s*.09,.4,2.6); ctx.stroke();
+  if(f.dead){ctx.strokeStyle='#2b2b3a'; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(s*.44,-s*.2); ctx.lineTo(s*.62,-s*.02);
+    ctx.moveTo(s*.62,-s*.2); ctx.lineTo(s*.44,-s*.02); ctx.stroke();}
+  ctx.restore();
+}
+function drawSelection(){
+  const f=S.fish.find(x=>x.id===sel); if(!f)return;
+  ctx.strokeStyle='#ffffff'; ctx.setLineDash([6,5]); ctx.lineWidth=2.5;
+  ctx.beginPath(); ctx.arc(f.x,f.y,26*scaleOf(f)+8+Math.sin(now*4)*2,0,7); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+/* ---------------- per-frame movement ---------------- */
+function updateFrame(dt){
+  for(const b of bubbles){b.y-=b.vy*dt;} bubbles=bubbles.filter(b=>b.y>SURF+4);
+  for(const p of parts){p.y+=(p.vy||-14)*dt; p.a-=dt*.8;} parts=parts.filter(p=>p.a>0);
+  for(const p of pellets){ if(!p.landed){p.y+=p.vy*dt; if(p.y>=GRAVEL+6){p.landed=true;p.y=GRAVEL+6;}}}
+
+  for(const f of S.fish){
+    if(f.dead){f.deadT+=dt; f.y=Math.max(SURF+14,f.y-18*dt); f.x+=Math.sin(now+f.phase)*6*dt; continue;}
+    const sp=SPECIES[f.sp], sc=scaleOf(f);
+    // pick target
+    f.retarget-=dt;
+    let seeking=null;
+    if(f.hunger>22&&pellets.length){
+      let best=1e9; for(const p of pellets){const d=(p.x-f.x)**2+(p.y-f.y)**2; if(d<best){best=d;seeking=p;}}
+    }
+    if(seeking){f.tx=seeking.x; f.ty=seeking.y;}
+    else if(f.retarget<=0||Math.hypot(f.tx-f.x,f.ty-f.y)<20){
+      f.retarget=rand(1.5,4.5);
+      const [b0,b1]=sp.band, top=SURF+30+(GRAVEL-SURF-60)*b0, bot=SURF+30+(GRAVEL-SURF-60)*b1;
+      f.tx=rand(70,W-100); f.ty=rand(top,bot);
+    }
+    // betta rivalry chase
+    if(sp.aggro&&f.sex==='M'&&stage(f)!=='fry'&&Math.random()<0.01){
+      const rival=alive().find(x=>x!==f&&x.sp==='betta'&&x.sex==='M'&&stage(x)!=='fry');
+      if(rival){f.tx=rival.x; f.ty=rival.y;}
+    }
+    const spd=(seeking?55:26)*(0.5+sc*0.6)*(f.stress>60?0.7:1);
+    const dx=f.tx-f.x, dy=f.ty-f.y, d=Math.hypot(dx,dy)||1;
+    f.vx+=((dx/d)*spd-f.vx)*Math.min(1,dt*2.2);
+    f.vy+=((dy/d)*spd-f.vy)*Math.min(1,dt*2.2);
+    f.x=clamp(f.x+f.vx*dt,40,W-46); f.y=clamp(f.y+f.vy*dt+Math.sin(now*2+f.phase)*4*dt,SURF+22,GRAVEL-6);
+    if(Math.abs(f.vx)>3) f.facing=f.vx<0;
+    // eat
+    if(seeking&&Math.hypot(seeking.x-f.x,seeking.y-f.y)<13+8*sc){
+      seeking.gone=true; pellets=pellets.filter(p=>!p.gone);
+      f.hunger=Math.max(0,f.hunger-30);
+      for(let i=0;i<3;i++)parts.push({k:'spark',x:f.x+rand(-8,8),y:f.y+rand(-8,8),vy:rand(4,12),a:.8});
+    }
+  }
+}
+
+/* ---------------- UI: chips, clock ---------------- */
+const chipBox=document.getElementById('chips');
+function chipCls(v,warnAt,badAt){return v>=badAt?'bad':v>=warnAt?'warn':'';}
+function renderChips(){
+  const w=S.water, bio=totalBio(), cap=capacity();
+  const tempC=(w.temp<22||w.temp>29)?'bad':(w.temp<23.5||w.temp>28)?'warn':'';
+  const phC=(w.ph<6||w.ph>8.4)?'bad':(w.ph<6.4||w.ph>7.9)?'warn':'';
+  const crowdC=bio>cap*1.15?'bad':bio>cap?'warn':'';
+  chipBox.innerHTML=
+    `<div class="chip ${tempC}"><span class="dot"></span>🌡 ${w.temp.toFixed(1)}°C</div>`+
+    `<div class="chip ${phC}"><span class="dot"></span>pH ${w.ph.toFixed(1)}</div>`+
+    `<div class="chip ${chipCls(w.nh3,.05,.25)}"><span class="dot"></span>NH₃ ${w.nh3.toFixed(2)}</div>`+
+    `<div class="chip ${chipCls(w.no2,.05,.25)}"><span class="dot"></span>NO₂ ${w.no2.toFixed(2)}</div>`+
+    `<div class="chip ${chipCls(w.no3,25,40)}"><span class="dot"></span>NO₃ ${w.no3.toFixed(0)}</div>`+
+    `<div class="chip"><span class="dot" style="background:#8a5b34"></span>🍚 ${S.food}</div>`+
+    `<div class="chip ${crowdC}"><span class="dot"></span>🐟 ${bio.toFixed(1)}/${cap.toFixed(0)} · ${S.vol} L</div>`;
+  document.getElementById('money').textContent=fmt(S.money);
+  const day=Math.floor(S.t/1440)+1, hm=S.t%1440;
+  document.getElementById('clock').textContent=
+    `Day ${day} · ${String(Math.floor(hm/60)).padStart(2,'0')}:${String(hm%60).padStart(2,'0')}`;
+}
+
+/* ---------------- panels ---------------- */
+const back=document.getElementById('panelBack'), panel=document.getElementById('panel');
+function openPanel(html){panel.innerHTML=html; back.classList.add('open');}
+function closePanel(){back.classList.remove('open');}
+back.addEventListener('click',e=>{if(e.target===back)closePanel();});
+function head(t){return `<h2>${t}<button class="closeX" onclick="closePanel()">✕</button></h2>`;}
+
+function openShop(){
+  const rowsFish=Object.entries(SPECIES).map(([k,sp])=>{
+    const note=sp.aggro?'Males fight each other — keep one!':sp.soft?'Breeds in soft, acidic water':'Livebearer — very easy breeder';
+    return `<div class="row"><div style="font-size:24px">${sp.emoji}</div><div class="grow">
+      <div class="ttl">${sp.name} — 🪙${sp.cost}</div><div class="sub">${note} · bioload ${sp.bio}</div></div>
+      <button onclick="buyFish('${k}','M')" ${S.money<sp.cost?'disabled':''}>♂ Buy</button>
+      <button onclick="buyFish('${k}','F')" ${S.money<sp.cost?'disabled':''}>♀ Buy</button></div>`;
+  }).join('');
+  const up=[];
+  up.push(shopRow('🍚','Fish food ×40','Keeps everyone fed',5,`buyFood()`));
+  if(S.plants<6) up.push(shopRow('🌿','Plant','Sips nitrate · hides fry & eggs',10,`buyPlant()`));
+  if(!S.almondOwned) up.push(shopRow('🍂','Almond leaves','Softens water (−0.55 pH) for tetras & bettas',8,`buyAlmond()`));
+  if(S.filter<1.5) up.push(shopRow('🌀','Filter upgrade','Bacteria work 50% harder',40,`buyFilter()`));
+  if(S.vol===40) up.push(shopRow('🛁','80 L tank','Doubles your stocking room',60,`buyTank(80)`));
+  if(S.vol===80) up.push(shopRow('🛁','150 L tank','Room for a real breeding colony',150,`buyTank(150)`));
+  openPanel(head('🛒 Shop')+`<h3>Fish</h3>${rowsFish}<h3>Supplies & upgrades</h3>${up.join('')}`);
+}
+function shopRow(em,ttl,sub,cost,fn){
+  return `<div class="row"><div style="font-size:24px">${em}</div><div class="grow">
+    <div class="ttl">${ttl} — 🪙${cost}</div><div class="sub">${sub}</div></div>
+    <button onclick="${fn}" ${S.money<cost?'disabled':''}>Buy</button></div>`;
+}
+function spend(c){if(S.money<c){toast('🪙 Not enough coins!');return false;}S.money-=c;return true;}
+function buyFish(k,sex){const sp=SPECIES[k]; if(!spend(sp.cost))return;
+  const f=newFish(k,sex); f.x=rand(200,W-200); f.y=SURF+60; S.fish.push(f);
+  toast(`${sp.emoji} Welcome, ${f.name} the ${sp.name}!`); openShop();}
+function buyFood(){if(spend(5)){S.food+=40;openShop();}}
+function buyPlant(){if(spend(10)){S.plants++;toast('🌿 New plant — fry approve!');openShop();}}
+function buyAlmond(){if(spend(8)){S.almondOwned=true;S.almondOn=true;toast('🍂 Almond leaves added — water is softening.');openShop();}}
+function buyFilter(){if(spend(40)){S.filter=1.5;toast('🌀 Filter upgraded!');openShop();}}
+function buyTank(v){if(spend(v===80?60:150)){S.vol=v;toast(`🛁 Upgraded to a ${v} L tank!`);openShop();}}
+
+function openGear(){
+  openPanel(head('🔧 Gear')+
+  `<div class="row"><div style="font-size:24px">🔥</div><div class="grow">
+    <div class="ttl">Heater — ${S.heatOn?'on':'off'} · set ${S.heatSet}°C</div>
+    <div class="sub"><input type="range" min="20" max="30" step="0.5" value="${S.heatSet}"
+      oninput="S.heatSet=+this.value; this.parentNode.previousElementSibling.textContent='Heater — ${S.heatOn?'on':'off'} · set '+this.value+'°C'"></div></div>
+    <button class="quiet" onclick="S.heatOn=!S.heatOn;openGear()">${S.heatOn?'Turn off':'Turn on'}</button></div>`+
+  (S.almondOwned?`<div class="row"><div style="font-size:24px">🍂</div><div class="grow">
+    <div class="ttl">Almond leaves — ${S.almondOn?'in the tank':'removed'}</div>
+    <div class="sub">Lowers pH by ~0.55 while in</div></div>
+    <button class="quiet" onclick="S.almondOn=!S.almondOn;openGear()">${S.almondOn?'Remove':'Add'}</button></div>`:'')+
+  `<div class="row"><div style="font-size:24px">🌀</div><div class="grow">
+    <div class="ttl">Filter ×${S.filter}</div>
+    <div class="sub">Colonies: ammonia-eaters ${S.water.bA.toFixed(1)} · nitrite-eaters ${S.water.bB.toFixed(1)}</div></div></div>`+
+  `<div class="tip">💡 Beneficial bacteria live in your filter. They grow when there's waste to eat and take days to catch up after adding fish — stock slowly!</div>`);
+}
+
+function openFishPanel(){
+  const rows=S.fish.map(f=>{
+    const sp=SPECIES[f.sp], ph=pheno(f.genes), st=stage(f);
+    const traits=[COLORS[f.genes.c[0]].n, ph.patt!=='plain'?ph.patt:null, ph.veil?'veiltail':null, ph.shim?'✨shimmer':null].filter(Boolean).join(' · ');
+    return `<div class="row" style="cursor:pointer" onclick="inspect(${f.id})">
+      <div class="swatch" style="background:${css(fishColors(f).body)}"></div>
+      <div class="grow"><div class="ttl">${f.dead?'💀 ':''}${f.name} ${f.sex==='M'?'♂':'♀'} <span class="sub">${sp.name} · ${st}${f.preg?' · 🤰':''}</span></div>
+      <div class="sub">${traits||'common'} · ❤️${f.health.toFixed(0)}</div></div>
+      <button onclick="event.stopPropagation();sellFish(${f.id})" ${f.dead?'disabled':''}>🪙${fishValue(f)}</button></div>`;
+  }).join('');
+  openPanel(head(`📋 Your fish (${S.fish.length})`)+(rows||'<p>No fish yet — visit the shop!</p>')+
+    `<div class="tip">💡 Rare genes (Pearl, Ink, koi patches, veiltail, ✨shimmer) sell for much more. Breed for them!</div>`);
+}
+function inspect(id){
+  const f=S.fish.find(x=>x.id===id); if(!f)return; sel=id;
+  if(f.dead){S.fish=S.fish.filter(x=>x!==f); sel=null; toast(`🕊 You scooped out ${f.name}. Bye, friend.`); closePanel(); return;}
+  const sp=SPECIES[f.sp], ph=pheno(f.genes), g=f.genes;
+  openPanel(head(`${sp.emoji} ${f.name} ${f.sex==='M'?'♂':'♀'}`)+
+  `<p class="sub" style="color:var(--sub)">${sp.name} · ${stage(f)} · ${f.age.toFixed(1)} days old${f.preg?' · 🤰 expecting fry!':''}</p>
+  <div class="statgrid">
+    <span>❤️ Health</span><div class="bar"><i style="width:${f.health}%;background:${f.health>60?'var(--good)':f.health>30?'var(--warn)':'var(--bad)'}"></i></div>
+    <span>😰 Stress</span><div class="bar"><i style="width:${f.stress}%;background:${f.stress<30?'var(--good)':f.stress<60?'var(--warn)':'var(--bad)'}"></i></div>
+    <span>🍽 Hunger</span><div class="bar"><i style="width:${f.hunger}%;background:${f.hunger<45?'var(--good)':f.hunger<70?'var(--warn)':'var(--bad)'}"></i></div>
+  </div>
+  <h3>Genes</h3>
+  <div class="statgrid">
+    <span>Colour</span><b>${COLORS[g.c[0]].n} / ${COLORS[g.c[1]].n} (${g.c.join('')})</b>
+    <span>Pattern</span><b>${ph.patt} (${g.p.join('')})</b>
+    <span>Fins</span><b>${ph.veil?'veiltail':'short'} (${g.f.join('')})</b>
+    <span>Sheen</span><b>${ph.shim?'✨ shimmer':'matte'} (${g.s.join('')})</b>
+  </div>
+  <p class="tip">Carriers pass hidden recessives (like V or g) to babies even when they don't show them.</p>
+  <div class="row"><div class="grow"><div class="ttl">Sell ${f.name}</div><div class="sub">Worth more as an adult</div></div>
+  <button onclick="sellFish(${f.id})">🪙 ${fishValue(f)}</button></div>`);
+}
+
+function openHelp(){
+  openPanel(head('❔ Fishkeeper’s guide')+
+  `<h3>The nitrogen cycle</h3>
+   <p>Fish waste and rotting food become <b>ammonia (NH₃)</b> — toxic! Filter bacteria turn it into <b>nitrite (NO₂)</b> — also toxic — then into mostly-harmless <b>nitrate (NO₃)</b>. Bacteria take days to grow, so add fish slowly and watch the chips at the top.</p>
+   <p>💧 <b>Water changes</b> remove nitrate and reset pH. Do 25% when NO₃ creeps past ~25.</p>
+   <h3>Daily care</h3>
+   <p>Feed about once a day — uneaten food rots into ammonia. Keep the heater near 26°C. Don't overstock: the 🐟 chip shows bioload vs. tank capacity.</p>
+   <h3>Breeding</h3>
+   <p>Pairs need: clean water, full bellies, good health, and the right conditions.</p>
+   <p>🐠 <b>Guppies</b> are livebearers — 25–28°C and they'll do the rest. Watch for the gravid spot!<br>
+   🐟 <b>Neon tetras</b> need soft acidic water (pH ≤ 6.9 — try almond leaves) and plants to scatter eggs in.<br>
+   🐡 <b>Bettas</b> build bubble nests at 26–29°C. Never keep two males!</p>
+   <p>⚠️ Adults snack on fry — plants give babies cover.</p>
+   <h3>Genetics</h3>
+   <p>Each trait has two alleles. Rare colours (Pearl W, Ink K), spots/stripes/koi patterns, veiltail (VV) and ✨shimmer (gg) are recessive treasures — line-breed carriers to reveal them. 3% mutation chance per gene keeps things spicy.</p>
+   <div class="row"><div class="grow"><div class="ttl">Start over</div><div class="sub">Wipes your save completely</div></div>
+   <button class="quiet" id="resetBtn" onclick="resetGame(this)">Reset</button></div>`);
+}
+function resetGame(btn){
+  if(btn.dataset.arm){localStorage.removeItem('finfry1'); freshState(); pellets=[];parts=[]; sel=null; closePanel(); toast('🔄 Fresh tank, fresh start!');}
+  else{btn.dataset.arm='1'; btn.textContent='Really reset?';}
+}
+
+/* ---------------- input ---------------- */
+cv.addEventListener('click',e=>{
+  const r=cv.getBoundingClientRect();
+  const x=(e.clientX-r.left)*W/r.width, y=(e.clientY-r.top)*H/r.height;
+  let best=null,bd=1e9;
+  for(const f of S.fish){const d=Math.hypot(f.x-x,f.y-y); if(d<34&&d<bd){bd=d;best=f;}}
+  if(best) inspect(best.id); else sel=null;
+});
+document.getElementById('feedBtn').onclick=feed;
+document.getElementById('wc25').onclick=()=>waterChange(25);
+document.getElementById('wc50').onclick=()=>waterChange(50);
+document.getElementById('gearBtn').onclick=openGear;
+document.getElementById('shopBtn').onclick=openShop;
+document.getElementById('fishBtn').onclick=openFishPanel;
+document.getElementById('helpBtn').onclick=openHelp;
+document.getElementById('speedBtn').onclick=function(){
+  S.speed=S.speed===1?4:1; this.textContent=S.speed===1?'▶ 1×':'⏩ 4×';
+};
+window.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
+
+/* ---------------- main loop ---------------- */
+let chipT=0;
+function loop(ts){
+  const dt=Math.min(0.1,(ts-lastTs)/1000||0.016); lastTs=ts;
+  acc+=dt*S.speed;                 // 1 real second = 1 game minute at 1×
+  let guard=0;
+  while(acc>=1&&guard++<240){acc-=1; simMinute();}
+  updateFrame(dt);
+  draw();
+  chipT-=dt; if(chipT<=0){chipT=0.5; renderChips();}
+  requestAnimationFrame(loop);
+}
+setInterval(save,15000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+renderChips();
+requestAnimationFrame(loop);
+if(S.fish.length===2&&S.t===480) toast('🐠 Welcome! Feed your guppies, keep the water clean, and they’ll start a family. Check the ❔ Guide!');
+</script>
+
+</body>
+</html>
